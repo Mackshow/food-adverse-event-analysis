@@ -1,35 +1,26 @@
+let productRequest = 0;
 
-function brands_chart() {
-  const selectedBrandValue = selectBrandElement.value;
-  // Make an AJAX request to fetch data from the API endpoint
-  fetch(`/select_brands_by_year?year=${selectedYear}&limit=${selectedBrandValue}`)  // Change the year as needed
-    .then(response => response.json())
-    .then(data => {
-      console.log('brands_chart', data)
-      // Extracting data for plotting
-      var pieData = data.map(entry => ({
-        name: entry.slice(1, 3).join(' - '), // Sector name: Industry - Brand
-        y: entry[0] // Value: Count
-      }));
-
-      // Create Highcharts pie chart
-      Highcharts.chart('topBrandsChart', {
-        chart: {
-          type: 'pie'
-        },
-        title: {
-          text: 'Top '+selectedBrandValue+' Food Brands'
-        },
-        series: [{
-          name: 'Count',
-          data: pieData,
-          colorByPoint: true
-        }],
-        colors: ['#FCE700', '#F8C4B4', '#f6e1ea', '#B8E8FC', '#BCE29E']
-      });
-    })
-    .catch(error => {
-      console.error('Error fetching data:', error);
-    })
-
-};
+async function brands_chart() {
+    const year = selectedYear;
+    const limit = selectBrandElement.value;
+    const requestId = ++productRequest;
+    try {
+        const response = await fetch(`/select_brands_by_year?year=${encodeURIComponent(year)}&limit=${encodeURIComponent(limit)}`);
+        if (!response.ok) throw new Error('Could not load product reports.');
+        const data = await response.json();
+        if (requestId !== productRequest) return;
+        Highcharts.chart('topBrandsChart', {
+            chart: { type: 'bar' },
+            title: { text: `Top ${limit} products listed in reports | ${year}` },
+            subtitle: { text: data.length ? 'One count per report per product. Counts do not measure risk.' : 'No products match these filters' },
+            xAxis: { categories: data.map(item => item[1]) },
+            yAxis: { min: 0, title: { text: 'Distinct reports' } },
+            tooltip: { valueDecimals: 0 },
+            series: [{ name: 'Reports', data: data.map(item => item[0]), color: '#32736f' }]
+        });
+    } catch (error) {
+        if (requestId === productRequest) {
+            document.getElementById('topBrandsChart').textContent = error.message;
+        }
+    }
+}
