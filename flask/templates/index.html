@@ -37,7 +37,7 @@
                 <div class="well">
                     <p>
                         
-                    Explore insightful data that delves into the various types of food reactions. Uncover trends in the prevalence of adverse reactions among different food industries, and their top brand products. Learn how the U.S. consumers were adversely affected by food over time, and across different age ranges and gender. 
+                    Explore adverse event reports by year, industry, and product. One report may list several products or outcomes. Report counts do not measure risk or prove that a product caused an outcome.
 
  
                     </p>
@@ -71,6 +71,7 @@
                 <div class="well" style="width: 650px; height: 450px;">
                     <div id="container_ages_by_year" style="width: 600px; height: 400px;"></div>
                     <div id="play-controls">
+                        <label for="play-range">Age:</label>
                         <input id="play-range" type="range" value="30" min="1" max="80" />
 
 
@@ -82,7 +83,7 @@
     <div class="row">
         <!-- Top Brands Chart-->
         <div class="col-md-4">
-            <span> select count limit: </span>
+            <label for="topBrandsChartSelector">Number of products:</label>
             <select id="topBrandsChartSelector" onchange="handleBrandSelection()">
             </select>
 
