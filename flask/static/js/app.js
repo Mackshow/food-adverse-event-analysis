@@ -39,100 +39,39 @@ const debouncedInputHandler = debounce(function (event) {
 
 //----------------------------------------------------------
 //----------------------------------------------------------
-var container_ages_by_year_chart;
-const startAge = 1,  //assign start age for bar range selector
-    endAge = 80,    //assign end age
-    input = document.getElementById('play-range'),  //get bar selector element from html page
-    nbr = 6;
-
+const input = document.getElementById('play-range');
+let ageRequest = 0;
 input.addEventListener('input', debouncedInputHandler);
 
-function update(xval) {
-    console.log('xval', xval, input.value);
-    increment = input.value
-    get_container_ages_by_year_chart_data(input.value)
+function update() {
+    reactionsPerIndustryChart();
 }
 
-//----------------------------------------------------------- 
-//----------------------------------------------------------- 
-//-----------------------------------------------------------  
-
-
-function get_container_ages_by_year_chart_data(age) {
-    // fetch data from endpoint
-    fetch(`/select_ages_by_year?year=${selectedYear}&age=${age}`)
-        .then(response => response.json())
-        .then(data => {
-            console.log(`/select_ages_by_year?year=${selectedYear}&age=${age}`, data); //debugging
-            //Extracting industry names and reaction count
-            var categories = data.map(item => item[1]);
-            var counts = data.map(item => item[0]);
-            console.log('>>> categories',categories, 'counts',counts)  //debugging
-
-            console.log('container_ages_by_year_chart.series[0]', container_ages_by_year_chart.series[0]) //debugging
-            container_ages_by_year_chart.series[0].setData(counts, true); 
-            container_ages_by_year_chart.xAxis[0].update({categories: categories}, true); 
-            container_ages_by_year_chart.setTitle({ text: 'Reactions per Industry for Age:'+age });
-            container_ages_by_year_chart.redraw();
-
-        })
-        .catch(error => {
-            console.error('Error fetching years:', error)
-
+async function reactionsPerIndustryChart() {
+    const year = selectedYear;
+    const age = input.value;
+    const requestId = ++ageRequest;
+    try {
+        const response = await fetch(`/select_ages_by_year?year=${encodeURIComponent(year)}&age=${encodeURIComponent(age)}`);
+        if (!response.ok) throw new Error('Could not load industry reports.');
+        const data = await response.json();
+        if (requestId !== ageRequest) return;
+        Highcharts.chart('container_ages_by_year', {
+            chart: { type: 'column' },
+            title: { text: `Reports by industry | Age ${age}, ${year}` },
+            subtitle: { text: data.length ? 'One count per report per industry' : 'No reports match these filters' },
+            xAxis: { categories: data.map(item => item[1]), crosshair: true },
+            yAxis: { min: 0, title: { text: 'Distinct reports' } },
+            tooltip: { valueDecimals: 0 },
+            plotOptions: { column: { colorByPoint: true } },
+            colors: ['#FCE700', '#F8C4B4', '#f6e1ea', '#B8E8FC', '#BCE29E'],
+            series: [{ name: 'Reports', data: data.map(item => item[0]) }]
         });
-}
-// Reactions per industry and age chart
-function reactionsPerIndustryChart() {
-    // fetch data from endpoint
-    fetch(`/select_ages_by_year?year=${selectedYear}`)
-        .then(response => response.json())
-        .then(data => {
-            console.log(data);
-            var categories = data.map(item => item[1]);
-            var counts = data.map(item => item[0]);
-
-            container_ages_by_year_chart = Highcharts.chart('container_ages_by_year', {
-                chart: {
-                    type: 'column'
-                },
-                title: {
-                    text: 'Reactions per Food Industry'
-                },
-                xAxis: {
-                    categories: categories,
-                    crosshair: true
-                },
-                yAxis: {
-                    min: 0,
-                    title: {
-                        text: 'Count of Reactions per Industry'
-                    }
-                },
-                tooltip: {
-                    headerFormat: '<span style="font-size:10px">{point.key}</span><table>',
-                    pointFormat: '<tr><td style="color:{series.color};padding:0">{series.name}: </td>' +
-                        '<td style="padding:0"><b>{point.y:.1f} counts</b></td></tr>',
-                    footerFormat: '</table>',
-                    shared: true,
-                    useHTML: true
-                },
-                plotOptions: {
-                    column: {
-                        pointPadding: 0.2,
-                        borderWidth: 0,
-                        colorByPoint: true,
-                    }
-                },
-                colors: ['#FCE700', '#F8C4B4', '#f6e1ea', '#B8E8FC', '#BCE29E'],
-                series: [{
-                    name: 'Industries',
-                    data: counts
-                }]
-
-            });
-
-        })
-        .catch(error => console.error('Error fetching years:', error));
+    } catch (error) {
+        if (requestId === ageRequest) {
+            document.getElementById('container_ages_by_year').textContent = error.message;
+        }
+    }
 }
 
 function refresh_charts() {
@@ -163,7 +102,7 @@ function load_years() {
             });
 
             // Add event listener to the dropdown to update the chart
-            yearDropdown.addEventListener('change', refresh_charts());
+            if (data.length) refresh_charts();
 
         })
         .catch(error => console.error('Error fetching years:', error));
