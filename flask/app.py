@@ -1,6 +1,7 @@
 # import necessary libraries
 import json
-from flask import Flask, render_template, request
+import re
+from flask import Flask, jsonify, render_template, request
 import sqlite3
 
 ################################################
@@ -52,39 +53,29 @@ def select_years ():
 #---------------------------------------------------------
 #count of food reactions by industry and age---Age Chart
 @app.route("/select_ages_by_year")
-def select_ages_by_year ():
-    year = request.args.get('year', '2000')    
-    age = request.args.get('age', '20')    
+def select_ages_by_year():
+    year = request.args.get('year', '2000')
+    age = request.args.get('age', '30')
+    if not re.fullmatch(r"[0-9]{4}", year):
+        return jsonify(error="Select a four-digit year."), 400
+    if not re.fullmatch(r"[0-9]{1,2}", age) or not 1 <= int(age) <= 80:
+        return jsonify(error="Select a age from 1 to 80."), 400
     conn = getcur()
-    cursor = conn.cursor()    
-    # Execute the SQLite query
-    sql=f"""
-    select  count(*) cnt,
-        i.IndustryName
-    from 
-    Consumers c inner join  FoodReactions f on f.consumerID = c.ID
-    inner join Products p on p.FoodReactionID =f.ID
-    inner join IndustryNames i on i.ID = p.IndustryNameID 
-    where not i.IndustryName = 'Cosmetics'
-        and age= {age}
-    group by i.IndustryName
-    order by cnt desc
-    LIMIT 10
-    """
-    cursor.execute(sql)
- 
-    # Fetch all the results
-    results = cursor.fetchall()
-    json_data=[]    
-    for row in results:        
-        json_data.append([row[0],row[1]])
+    try:
+        rows = conn.execute("""
+            SELECT COUNT(DISTINCT f.ID) AS reports, i.IndustryName
+            FROM Consumers c JOIN FoodReactions f ON f.ConsumerID = c.ID
+            JOIN Products p ON p.FoodReactionID = f.ID
+            JOIN IndustryNames i ON i.ID = p.IndustryNameID
+            WHERE i.IndustryName <> 'Cosmetics' AND c.Age = ?
+              AND substr(f.DateStarted, 1, 4) = ?
+            GROUP BY i.IndustryName ORDER BY reports DESC, i.IndustryName LIMIT 10
+        """, (int(age), year)).fetchall()
+    finally:
+        conn.close()
+    return jsonify(rows)
 
-    # Close the connection
-    conn.close()    
-    return json.dumps(json_data)
 
-#-----------------------------------------------------------
-# Top 5 Outcomes of Food reactions by year---Outcomes Chart
 @app.route("/select_by_outcomes_by_year")
 def select_by_outcomes_by_year ():
 
@@ -116,47 +107,29 @@ def select_by_outcomes_by_year ():
 #---------------------------------------------------------------------------------------------
 # Top Brand names that have most reactions---Brands Pie Chart
 @app.route("/select_brands_by_year")
-def select_brands_by_year ():
-
-    year = request.args.get('year', '2000')    
-    limit  = request.args.get('limit', '')    
+def select_brands_by_year():
+    year = request.args.get('year', '2000')
+    limit = request.args.get('limit', '5')
+    if not re.fullmatch(r"[0-9]{4}", year):
+        return jsonify(error="Select a four-digit year."), 400
+    if not re.fullmatch(r"[0-9]{1,2}", limit) or not 1 <= int(limit) <= 24:
+        return jsonify(error="Select a limit from 1 to 24."), 400
     conn = getcur()
-    cursor = conn.cursor()    
-    # Execute the SQLite query
-    if len(limit )>0:
-        limit ='LIMIT '+limit 
-    
-    sql=f"""
-    select  count(*) cnt,
-         b.BrandName 
-    from
-    FoodReactions f 
-    inner join Reactions r on f.ID = r.FoodReactionID
-    inner join ReactionsTypes rt on r.ReactionTypeID = rt.ID 
-    inner join Products p on p.FoodReactionID =f.ID
-    inner join IndustryNames i on i.ID = p.IndustryNameID
-    inner join Brands b on b.ID = p.BrandID
-    where substr(f.DateStarted, 1, 4) = '{year}'
-        and not i.IndustryName = 'Cosmetics'
-        and not b.BrandName = 'EXEMPTION 4'
-    group by  b.BrandName 
-    order by cnt desc
-    {limit}
-    """ 
-   
-    cursor.execute(sql)
- 
-    # Fetch all the results
-    results = cursor.fetchall()
-    json_data=[]    
-    for row in results:        
-        json_data.append([row[0],row[1]])
-    # Close the connection
-    conn.close()    
-    return json.dumps(json_data)
+    try:
+        rows = conn.execute("""
+            SELECT COUNT(DISTINCT f.ID) AS reports, b.BrandName
+            FROM FoodReactions f JOIN Products p ON p.FoodReactionID = f.ID
+            JOIN IndustryNames i ON i.ID = p.IndustryNameID
+            JOIN Brands b ON b.ID = p.BrandID
+            WHERE substr(f.DateStarted, 1, 4) = ?
+              AND i.IndustryName <> 'Cosmetics' AND b.BrandName <> 'EXEMPTION 4'
+            GROUP BY b.BrandName ORDER BY reports DESC, b.BrandName LIMIT ?
+        """, (year, int(limit))).fetchall()
+    finally:
+        conn.close()
+    return jsonify(rows)
 
-#---------------------------------------------------------------------
-#Top count brand names that cause diarrhea per Gender---Diarhea Chart
+
 @app.route("/select_count_dia_brand_year")
 def select_count_dia_brand_year():
     year = request.args.get('year', '2000')    
