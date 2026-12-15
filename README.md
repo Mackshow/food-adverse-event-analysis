@@ -59,3 +59,10 @@ List of sources
 : https//stackoverflow.com/questions/21104592/json-to-pandas-dataframe
 : https://www.datasciencelearner.com/python-exceptions/importerror/importerror-cannot-import-name-json-normalize-from-pandas/
 : https://min-api.cryptocompare.com/data/histoday?fsym=
+
+
+## Dashboard preview
+
+Local preview of the updated year and age filters and the distinct report counts. These counts describe submitted reports, not product risk or causation. The screenshot illustrates the interface rather than the final chart values.
+
+<img width="1280" height="2325" alt="FDA-dashboard-after" src="https://github.com/user-attachments/assets/5b0ccfde-5c4b-4858-9ead-9f22c2ff733c" />
